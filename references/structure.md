@@ -31,7 +31,7 @@
 
 - 默认 `flat_file_template = {date8}-{name}_{label}.pdf`；
 - 云端：直接上传到 `archive_parent_dentry` 根下，文件名相同；
-- 附件默认 `download_attachments=false`；开启时文件名 `{date8}-{name}_附件_{att}`。
+- 附件默认 `download_attachments=true`（与代码 `profile.get('download_attachments', True)` 一致）；置 `false` 时不下载附件；开启时文件名 `{date8}-{name}_附件_{att}`。
 
 ## 3. 命名占位符
 
@@ -68,6 +68,7 @@
 ```
 
 - `profile` 可选（多 profile 时 `run --profile` 优先，未给则按它选）；
+- 清单文件路径优先级：`--pending` > 该 profile 的 `pending_file` > 顶层 `pending_file` > `_pending_archive.json`；每个 profile 建议用独立 `pending_file`（如 `_pending_B.json`）隔离清单；
 - `date` 可空（表单日期优先；空则回退它；也兼容旧字段 `arrive`）；
 - `msgId` 是撤回链接用的消息 ID，不能丢。
 

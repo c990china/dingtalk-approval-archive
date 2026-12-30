@@ -1,0 +1,13 @@
+# 本地 / 运行时产物（勿提交）
+__pycache__/
+*.py[cod]
+demo/_sandbox/
+# 本地真实配置与清单（示例文件 config.example.json 除外）
+config.json
+_pending*.json
+*.pending*.json
+# 归档与输出
+archive/
+台账*.md
+*.tmp
+.DS_Store

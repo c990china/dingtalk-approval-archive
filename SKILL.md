@@ -14,7 +14,7 @@ examples_en:
   - "Archive onboarding approval PDFs to DingTalk Drive by profile and update the ledger"
   - "Generate a DingTalk approval protocol link for the approver to click Download as PDF"
   - "Verify local vs cloud archive folders file by file (name and byte size)"
-author: anonymous
+author: c990china
 keywords:
   [
     钉钉,
@@ -59,18 +59,19 @@ metadata:
 1. **钉钉 `dws` CLI 已安装并登录**（用户本人身份）：`dws --version` 能跑、只读命令能返回 JSON；未登录时引导用户扫码登录，**不要**在配置/脚本里保存 token。
 2. **云盘权限**：`space_id` / `archive_parent_dentry` / `ledger_node_id` 对登录用户可见。
 3. **原生 PDF 只能由审批人本人在钉钉 PC 客户端点「下载为PDF」产生**：文件消息只推到**点击者本人**的「工作通知」，别人读不到。
-4. 首次使用：复制 `config.example.json` → `config.json`，填好占位符，先 `python demo/run_demo.py` 跑离线自测。
+4. 首次使用：复制 `config.example.json` → `config.json`，填好占位符，先 `python3 demo/run_demo.py` 跑离线自测。
 
 ## 标准流程（六步）
 
-1. **发链接**：对清单里每个人生成协议链接，**纯文本**（不要 Markdown）发到配置的单聊，记下 `msgId` 写入 pending：
+1. **生成并发送链接**：对清单里每个人用 `link` 子命令生成协议链接。注意：**该子命令只把链接打印到标准输出，并不会自动发送到任何聊天**；请把打印出的纯文本链接（不要 Markdown 包装）自行发到配置的单聊，再记下发送回执的 `msgId` 写入 pending：
    ```bash
-   python scripts/approval_archive.py link --corpid <corpid> --pid <procInstId>
+   python3 scripts/approval_archive.py link --corpid <corpid> --pid <procInstId>
+   # 上面只会打印链接；发送动作需要你自己用聊天工具完成，脚本不会代发。
    ```
 2. **等点击**：用户点「下载为PDF」后，原生 PDF 进入其工作通知。**未点的人不要重拉**，留在 pending 里下次再处理。
 3. **校验 + 取件 + 下载附件**（一次做完）：
    ```bash
-   python scripts/approval_archive.py run --config config.json --profile <profile_id>
+   python3 scripts/approval_archive.py run --config config.json --profile <profile_id>
    ```
    对 pending 中每人：工作通知命中姓名 → `oa approval detail` 校验状态 → 从表单 `date_fields` 取日期（取不到回退 pending 的 `date`）→ 按模板生成目录/文件名 → 下载原生 PDF → 下载附件（可选补两位编号）→ 云端建文件夹/平铺上传 → 台账批量「待归档节→已归档节」并覆盖云端台账 → 撤回链接 → 清单只留未完成的人 → 逐文件核对本地与云端。
 4. **核对**：`run` 输出 `problems` 必须为空；台账 `count` 的 `sections` 与 `stats` 必须一致。
@@ -107,13 +108,13 @@ metadata:
 
 | 命令 | 作用 |
 |---|---|
-| `python scripts/approval_archive.py link --corpid C --pid P` | 打印协议链接 |
-| `python scripts/approval_archive.py fix-name "10、个人简历-张三.pdf"` | 打印规范化附件名 |
-| `python scripts/approval_archive.py count --ledger 台账.md` | 打印各节行数与统计表人数 |
-| `python scripts/approval_archive.py ledger-apply --ledger F --entries E.json [--from-section 五] [--to-section 一] [--row-template T] [--dry-run]` | 批量移动台账行 |
-| `python scripts/approval_archive.py profiles --config config.json` | 列出所有 profile |
-| `python scripts/approval_archive.py run --config config.json --profile ID` | 真实执行一轮归档 |
-| `python demo/run_demo.py` | 离线自测（假数据，不连钉钉） |
+| `python3 scripts/approval_archive.py link --corpid C --pid P` | 打印协议链接 |
+| `python3 scripts/approval_archive.py fix-name "10、个人简历-张三.pdf"` | 打印规范化附件名 |
+| `python3 scripts/approval_archive.py count --ledger 台账.md` | 打印各节行数与统计表人数 |
+| `python3 scripts/approval_archive.py ledger-apply --ledger F --entries E.json [--from-section 五] [--to-section 一] [--row-template T] [--dry-run]` | 批量移动台账行 |
+| `python3 scripts/approval_archive.py profiles --config config.json` | 列出所有 profile |
+| `python3 scripts/approval_archive.py run --config config.json --profile ID` | 真实执行一轮归档 |
+| `python3 demo/run_demo.py` | 离线自测（假数据，不连钉钉） |
 
 ## 常见坑
 
@@ -135,6 +136,6 @@ metadata:
 
 - **收费方式**：一次性买断 ¥5。用户支付一次后可永久使用本技能包，平台对付费资产加密并在云端运行。
 - **不提供安装指南**：作者不提供安装指导、环境搭建、配置代填或部署协助。
-- **需要一定动手能力**：使用者须自行完成 `dws` CLI 安装与本人身份登录、钉钉开放平台/云盘权限、按 `config.example.json` 填写真实 `corpid` / `space_id` / `dentryId` / `nodeId` / 正则等，并能读懂 Python 脚本与钉钉审批表单字段。建议先跑 `python demo/run_demo.py` 离线自测再上真实数据。
+- **需要一定动手能力**：使用者须自行完成 `dws` CLI 安装与本人身份登录、钉钉开放平台/云盘权限、按 `config.example.json` 填写真实 `corpid` / `space_id` / `dentryId` / `nodeId` / 正则等，并能读懂 Python 脚本与钉钉审批表单字段。建议先跑 `python3 demo/run_demo.py` 离线自测再上真实数据。
 - **不提供售后**：不提供答疑、远程支持、故障排查、适配新接口或版本更新承诺；一切使用风险由使用者自行承担。
 - **脱敏边界**：包内不含任何企业 ID、云盘节点、token、cookie、真实姓名或 PDF 样例；涉及第三方接口（`dws`、钉钉 LWP）变更导致不可用时，作者不承担维护义务。

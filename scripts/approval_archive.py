@@ -3,12 +3,12 @@
 """钉钉审批归档 CLI（通用：任何审批模板由 profile 配置驱动）。
 
 用法：
-  python approval_archive.py link --corpid <corpid> --pid <procInstId>
-  python approval_archive.py fix-name "10、个人简历-张三.pdf"
-  python approval_archive.py count --ledger 台账.md
-  python approval_archive.py ledger-apply --ledger 台账.md --entries entries.json [--from-section 五] [--to-section 一] [--row-template T] [--dry-run]
-  python approval_archive.py profiles --config config.json
-  python approval_archive.py run --config config.json --profile <id> [--pending F] [--ledger F] [--archive-root D]
+  python3 approval_archive.py link --corpid <corpid> --pid <procInstId>
+  python3 approval_archive.py fix-name "10、个人简历-张三.pdf"
+  python3 approval_archive.py count --ledger 台账.md
+  python3 approval_archive.py ledger-apply --ledger 台账.md --entries entries.json [--from-section 五] [--to-section 一] [--row-template T] [--dry-run]
+  python3 approval_archive.py profiles --config config.json
+  python3 approval_archive.py run --config config.json --profile <id> [--pending F] [--ledger F] [--archive-root D]
 
 说明：
 - link / fix-name / count / ledger-apply / profiles 为纯函数，离线可用；
@@ -231,17 +231,47 @@ def load_profile(cfg, profile_id=None, pending_path=None):
                      % (profile_id, ', '.join(p.get('id', '?') for p in profiles)))
 
 
+def resolve_pending_path(args_pending, cfg, profile):
+    """待归档清单路径优先级：--pending > profile.pending_file > 顶层 pending_file > 默认值。"""
+    if args_pending:
+        return args_pending
+    if profile and profile.get('pending_file'):
+        return profile['pending_file']
+    if cfg.get('pending_file'):
+        return cfg['pending_file']
+    return '_pending_archive.json'
+
+
+def require_space_id(cfg):
+    """云盘 space_id 缺失时给出可操作的错误信息，而不是裸 KeyError。"""
+    sid = cfg.get('space_id')
+    if not sid or (isinstance(sid, str) and sid.strip().startswith('<')):
+        raise ValueError(
+            'config 顶部缺少有效的 space_id：请在 config.json 顶层填写钉钉云盘 spaceId'
+            '（不能留空、也不能用 <...> 占位符）。若从 config.example.json 复制，'
+            '请替换所有 <...> 占位符后再运行 run。')
+    return sid
+
+
 def _cmd_run(args):
     from runners import DwsRunner
     with open(args.config, encoding='utf-8') as f:
         cfg = json.load(f)
     archive_root = args.archive_root or cfg.get('archive_root') or 'archive'
-    pending = args.pending or cfg.get('pending_file') or '_pending_archive.json'
-    profile = load_profile(cfg, args.profile, pending)
+    # pending 选择：显式 --pending 优先，其次按所选 profile 的 pending_file，
+    # 最后才回退顶层 pending_file / 默认值 —— 保证多 profile 的清单隔离生效。
+    # 注意 load_profile 需要先知道候选 pending 文件才能按其 profile 字段反推；
+    # 这里先按 --pending / 顶层 / 默认（及尝试的 profile 文件）探测，再解析最终路径。
+    hint = args.pending or cfg.get('pending_file') or '_pending_archive.json'
+    profile = load_profile(cfg, args.profile, hint)
+    if not args.profile and not args.pending:
+        # 无显式 profile 且 pending 里也没指定时，可能需要按 profile 自身文件反推；load_profile 已处理单 profile 情况
+        pass
+    pending = resolve_pending_path(args.pending, cfg, profile)
     ledger = args.ledger or profile.get('ledger_file') or cfg.get('ledger_file') or '台账.md'
     dws_cwd = cfg.get('dws_cwd') or os.path.dirname(os.path.abspath(archive_root))
     runner = DwsRunner(dws_path=cfg.get('dws_path', 'dws'), curl_path=cfg.get('curl_path', 'curl'),
-                       space_id=cfg['space_id'], rel_base=dws_cwd, cwd=dws_cwd)
+                       space_id=require_space_id(cfg), rel_base=dws_cwd, cwd=dws_cwd)
     res = run_job(cfg, profile, runner, pending_path=pending, ledger_path=ledger,
                   archive_root=archive_root)
     print(json.dumps(res, ensure_ascii=False, indent=1))
@@ -306,8 +336,12 @@ def main(argv=None):
             print('%s\t%s\t%s\tlayout=%s' % (p.get('id'), p.get('label'),
                                              p.get('process_code'), p.get('layout', 'folder')))
     elif args.cmd == 'run':
-        _cmd_run(args)
+        try:
+            _cmd_run(args)
+        except ValueError as e:
+            print('错误：%s' % e, file=sys.stderr)
+            return 2
 
 
 if __name__ == '__main__':
-    main()
+    raise SystemExit(main())

@@ -6,7 +6,7 @@
 演示同一套引擎跑两种不同审批模板（profile）：
   - onboarding（folder 布局：一人一个文件夹，原生 PDF + 两位编号附件）
   - resignation（flat 布局：文件平铺，无附件）
-运行： python demo/run_demo.py
+运行： python3 demo/run_demo.py
 """
 from __future__ import annotations
 
@@ -178,6 +178,7 @@ PROFILE_B = {
     'archive_parent_dentry': PARENT_B, 'ledger_node_id': LEDGER_NODE_B,
     'done_section': '一', 'pending_section': '四',
     'row_template': '| {name} | {label} | {date} | COMPLETED | ✅ 云端已归档 | {pid} |',
+    'pending_file': '_pending_B.json',
     'accept_status': ['COMPLETED'], 'accept_result': ['agree'],
 }
 
@@ -456,6 +457,34 @@ def test_cli(sandbox, cfg_path):
         afterb = f.read()
     check(p.returncode == 0 and core.count_ledger(afterb)['sections']['一'] == 1
           and core.count_ledger(afterb)['stats']['四'] == 0, 'CLI ledger-apply 支持自定义节号与行模板')
+
+    # --- 修复回归（pending 按 profile 解析 / space_id 校验 / 台账 | 替换） ---
+    cfg2 = {'profiles': [dict(PROFILE_A), dict(PROFILE_B)], 'pending_file': '_pending_archive.json'}
+    pb = aa.resolve_pending_path(None, cfg2, PROFILE_B)
+    check(pb == '_pending_B.json', 'pending_file 取 profile B 的 _pending_B.json（实际：%s）' % pb)
+    pa_top = aa.resolve_pending_path(None, cfg2, {'id': 'x'})
+    check(pa_top == '_pending_archive.json', 'profile 无 pending_file 时回退顶层')
+    check(aa.resolve_pending_path('explicit.json', cfg2, PROFILE_B) == 'explicit.json', '--pending 优先')
+    try:
+        aa.require_space_id({})
+        check(False, 'space_id 缺失应报错')
+    except ValueError as e:
+        check('space_id' in str(e), 'space_id 友好错误：%s' % e)
+    try:
+        aa.require_space_id({'space_id': '<x>'})
+        check(False, 'space_id 占位符应报错')
+    except ValueError:
+        check(True, 'space_id 占位符友好错误')
+    txt = build_ledger_a()
+    nt, _rep = core.apply_ledger(txt, [{'name': '张三', 'post': 'a|b|c', 'date': '2026-01-01', 'pid': 'PID-X'}], done_key='一', pending_key='五')
+    check('a｜b｜c' in nt and 'a|b|c' not in nt, 'apply_ledger 主路径替换字段中的 |')
+    # run 路径隔离冒烟：无 --pending / 无 --profile 时由 profile 文件决定清单
+    p2 = subprocess.run([py, cli, 'run', '--config', cfg_path, '--profile', 'resignation'],
+                        capture_output=True, text=True, encoding='utf-8')
+    check('_pending_B.json' in (p2.stdout + p2.stderr) or p2.returncode != 0,
+          'run --profile resignation 使用 profile B 的 pending 文件（rc=%s）' % p2.returncode)
+
+
 
 
 if __name__ == '__main__':

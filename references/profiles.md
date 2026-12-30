@@ -8,7 +8,7 @@
 
 | 字段 | 必填 | 说明 |
 |---|---|---|
-| `corpid` | 是 | 企业 corpid（生成协议链接） |
+| `corpid` | 否（`run` 路径不读取；仅 `link` 子命令经 `--corpid` 参数使用） | 企业 corpid（生成协议链接时用；顶层填了不影响 `run`，也可只在 `link` 命令传参） |
 | `space_id` | 是 | 钉钉云盘 spaceId |
 | `archive_root` | 否 | 本地归档根目录，默认 `archive` |
 | `dws_path` / `curl_path` / `dws_cwd` | 否 | `dws`/`curl` 可执行文件路径与工作目录，默认 `dws`/`curl`/归档根上级目录 |
@@ -38,7 +38,7 @@
 | `archive_parent_dentry` | 是 | — | 云端父目录 dentryId |
 | `ledger_node_id` | 是 | — | 云端台账 nodeId |
 | `ledger_file` | 否 | `台账.md` | 本地台账路径 |
-| `pending_file` | 否 | `_pending_archive.json` | 待归档清单路径 |
+| `pending_file` | 否 | `_pending_archive.json` | 待归档清单路径（profile 级；优先级：`--pending` > 本字段 > 顶层 `pending_file` > 默认名） |
 | `done_section` / `pending_section` | 否 | `一` / `五` | 台账已归档节 / 待归档节（中文节号 一~七） |
 | `row_template` | 否 | `\| {name} \| {post} \| {date} \| COMPLETED \| ✅ 云端已归档 \| {pid} \| 是 \|` | 台账行模板 |
 | `accept_status` | 否 | `["COMPLETED"]` | 允许归档的审批状态 |
@@ -109,5 +109,5 @@
 
 1. 在 `profiles[]` 里加一个对象：`id`、`work_notice_cid`、`native_space_id`、`native_keyword`、`native_name_regex`、`date_fields`、`archive_parent_dentry`、`ledger_node_id`、`done_section`/`pending_section`；
 2. 选 `layout`（folder / flat）并调命名模板；
-3. `python scripts/approval_archive.py profiles --config config.json` 确认加载；
-4. 先跑 `python demo/run_demo.py` 或复制 demo 的 fixture 做离线验证，再 `run`。
+3. `python3 scripts/approval_archive.py profiles --config config.json` 确认加载；
+4. 先跑 `python3 demo/run_demo.py` 或复制 demo 的 fixture 做离线验证，再 `run`。

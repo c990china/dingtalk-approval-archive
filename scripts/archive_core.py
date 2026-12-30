@@ -199,6 +199,10 @@ def _build_row(entry, row_template):
     if not ctx.get('date') and ctx.get('arrive'):
         ctx['date'] = ctx['arrive']
     ctx['date8'] = str(ctx.get('date', '')).replace('-', '')
+    # 主路径同样把字段值里的 | 替换为全角 ｜，防止表格错列（与 render_archived_row 一致）
+    for k, v in list(ctx.items()):
+        if isinstance(v, str):
+            ctx[k] = v.replace('|', '｜')
     return render_template(row_template or DEFAULT_ROW_TEMPLATE, ctx)
 
 
